@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import useUserStore from "../store/useUserStore";
-import useThemeStore from "../store/themeStore";
+import useThemeStore from "../store/useThemeStore";
 import useLayoutStore from "../store/useLayoutStore";
 import { FaWhatsapp, FaUserCircle, FaCog } from "react-icons/fa";
 import { MdRadioButtonChecked } from "react-icons/md";

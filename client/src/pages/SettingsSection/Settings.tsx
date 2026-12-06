@@ -1,9 +1,10 @@
-import useThemeStore from "../../store/themeStore";
+import useThemeStore from "../../store/useThemeStore";
 import { logoutUser } from "../../services/logoutUser"
 import useUserStore from "../../store/useUserStore";
 import { toast } from "react-toastify";
 import Layout from "../../components/Layout";
 import { Theme } from "emoji-picker-react";
+import {useState} from "react";
 import { FaComment, FaMoon, FaQuestionCircle, FaSearch, FaSignOutAlt, FaSun, FaUser } from "react-icons/fa";
 const Settings = () => {
 
@@ -27,7 +28,7 @@ const Settings = () => {
   }
   return (
     <Layout
-      isThemeDialogueOpen={isThemeDialogOpen}
+      isThemeDialogOpen={isThemeDialogOpen}
       toggleThemeDialog={toggleThemeDialog}
     >
       <div className={`flex h-screen ${theme === 'dark' ? "bg-[rgb(17,27,33)] text-white" : "bg-white text-black"}`}>

@@ -43,7 +43,7 @@ const checkUserAuth=async()=>{
 
 const logoutUser=async()=>{
     try{
-        const response=axiosInstance.get("/auth/logout");
+        const response=await axiosInstance.get("/auth/logout");
         return response.data;
     }
     catch(error){
@@ -53,7 +53,7 @@ const logoutUser=async()=>{
 
 const getAllUsers=async()=>{
     try{
-        const response=axiosInstance.get("/auth/users");
+        const response=await axiosInstance.get("/auth/users");
         return response.data;
     }
     catch(error){
@@ -61,7 +61,7 @@ const getAllUsers=async()=>{
     }
 }
 
-module.exports={
+export{
     sendOtp,
     verifyOtp,
     updateUserProfile,

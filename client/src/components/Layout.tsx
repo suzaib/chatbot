@@ -10,7 +10,7 @@ interface LayoutProps{
   children:ReactNode;
   isThemeDialogOpen?:boolean;
   toggleThemeDialog?:()=>void;
-  isStatusPreviewOpen:boolean;
+  isStatusPreviewOpen?:boolean;
   statusPreviewContent?:ReactNode;
 }
 const Layout = ({ children, isThemeDialogOpen=false, toggleThemeDialog, isStatusPreviewOpen=false, statusPreviewContent=null }:LayoutProps) => {
