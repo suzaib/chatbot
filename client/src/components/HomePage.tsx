@@ -3,14 +3,11 @@ import ChatList from "../pages/ChatSection/ChatList";
 import Layout from "./Layout";
 import { motion } from 'framer-motion';
 import type { User } from "../types/user";
-import useLayoutStore from "../store/useLayoutStore";
 import { getAllUsers } from "../services/user.service";
 
 const HomePage = () => {
   const [allUsers, setAllUsers] = useState<User[]>([]);
-  const setSelectedContact = useLayoutStore(
-    (state) => state.setSelectedContact
-  )
+
 
   //Async functions always return a promise
   //Function to get all the users
@@ -28,12 +25,7 @@ const HomePage = () => {
     fetchAllUsers();
   }, [])
   return (
-    <Layout
-      isThemeDialogOpen={isThemeDialogOpen}
-      toggleThemeDialog={toggleThemeDialog}
-      isStatusPreviewOpen={isStatusPreviewOpen}
-      statusPreviewContent={statusPreviewContent}
-    >
+    <Layout>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -41,7 +33,6 @@ const HomePage = () => {
         className="h-full">
         <ChatList
           contacts={allUsers}
-          setSelectedContact={setSelectedContact}
         />
       </motion.div>
     </Layout>
