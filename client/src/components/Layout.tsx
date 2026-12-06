@@ -8,12 +8,12 @@ import useThemeStore from '../store/useThemeStore';
 
 interface LayoutProps{
   children:ReactNode;
-  isThemeDialogOpen:boolean;
-  toggleThemeDialog:()=>{};
+  isThemeDialogOpen?:boolean;
+  toggleThemeDialog?:()=>void;
   isStatusPreviewOpen:boolean;
-  statusPreviewContent:
+  statusPreviewContent?:ReactNode;
 }
-const Layout = ({ children, isThemeDialogOpen, toggleThemeDialog, isStatusPreviewOpen, statusPreviewContent }:LayoutProps) => {
+const Layout = ({ children, isThemeDialogOpen=false, toggleThemeDialog, isStatusPreviewOpen=false, statusPreviewContent=null }:LayoutProps) => {
 
   const selectedContact = useLayoutStore((state) => state.selectedContact);
   const setSelectedContact = useLayoutStore((state) => state.setSelectedContact);
@@ -66,7 +66,7 @@ const Layout = ({ children, isThemeDialogOpen, toggleThemeDialog, isStatusPrevie
 
       {isMobile && <Sidebar />}
 
-      {isThemeDialogueOpen && (
+      {isThemeDialogOpen && (
         <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
           <div className={`${theme === 'dark' ? "bg-[#202c33] text-white" : "bg-white text-black"} p-6 rounded-lg shadow-lg max-w-sm w-full`}>
             <h2 className="text-2xl font-semibold mb-4">
@@ -94,7 +94,7 @@ const Layout = ({ children, isThemeDialogOpen, toggleThemeDialog, isStatusPrevie
               </label>
             </div>
             <button
-              onClick={toggleThemeDialogue}
+              onClick={toggleThemeDialog}
               className="mt-6 w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-600 transition duration-200"
             >
               Close
