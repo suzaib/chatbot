@@ -17,9 +17,9 @@ const Layout = ({ children, isThemeDialogOpen=false, toggleThemeDialog, isStatus
 
   const selectedContact = useLayoutStore((state) => state.selectedContact);
   const setSelectedContact = useLayoutStore((state) => state.setSelectedContact);
-  const location = useLocation();
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 760);
-  const { theme, setTheme } = useThemeStore();
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  const theme=useThemeStore((state)=>state.theme);
+  const setTheme=useThemeStore((state)=>state.setTheme);
 
   useEffect(() => {
     const handleResize = () => {
@@ -57,8 +57,7 @@ const Layout = ({ children, isThemeDialogOpen=false, toggleThemeDialog, isStatus
             >
               <ChatWindow
                 selectedContact={selectedContact}
-                setSelectedContact={setSelectedContact}
-                isMobile={isMobile} />
+                setSelectedContact={setSelectedContact}/>
             </motion.div>
           )}
         </AnimatePresence>
