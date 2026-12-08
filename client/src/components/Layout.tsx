@@ -2,7 +2,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import ChatWindow from "../pages/ChatSection/ChatWindow";
 import Sidebar from "./Sidebar";
 import { useEffect, useState, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
 import useLayoutStore from '../store/useLayoutStore';
 import useThemeStore from '../store/useThemeStore';
 
