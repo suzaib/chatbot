@@ -215,7 +215,7 @@ const UserDetails = () => {
                     </button>
                     <button
                       disabled={loading}
-                      onClick={() => setShowNameEmoji(!showNameEmoji)}
+                      onClick={() => setShowNameEmoji((prev)=>!prev)}
                       className="ml-2 focus:outline-none">
                       <FaSmile className="h-5 w-5 text-yellow-500" />
                     </button>
@@ -279,7 +279,7 @@ const UserDetails = () => {
                     </button>
                     <button
                       disabled={loading}
-                      onClick={() => setShowAboutEmoji(!showAboutEmoji)}
+                      onClick={() => setShowAboutEmoji((prev)=>!prev)}
                       className="ml-2 focus:outline-none">
                       <FaSmile className="h-5 w-5 text-yellow-500" />
                     </button>

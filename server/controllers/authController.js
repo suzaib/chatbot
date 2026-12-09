@@ -1,5 +1,6 @@
 //Step 1 : Send OTP
 
+const response=require("../utils/responseHandler");
 const User = require("../models/user");
 const generateOTP = require("../utils/otpGenerator");
 const sendOTPToEmail=require("../services/emailService");
@@ -83,7 +84,8 @@ const updateProfile=async(req,res)=>{
         //For eg if the user updates his profile and only passes a new username, we only update username
         if(username) user.username=username;
         if(agreed) user.agreed=agreed;
-        if(about) user.about=about;
+
+        if(typeof about==='string') user.about=about;
 
         await user.save();
 

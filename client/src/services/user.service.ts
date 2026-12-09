@@ -1,4 +1,11 @@
 import axiosInstance from "./url.service"
+import type {User} from "../types/user";
+
+interface UpdateProfileResponse{
+    status:"success" | "error";
+    message:string;
+    data:User | null;
+}
 
 const sendOtp=async(email)=>{
     try{
@@ -20,14 +27,9 @@ const verifyOtp=async(email,otp)=>{
     }
 }
 
-const updateUserProfile=async(updatedData)=>{
-    try{
-        const response=await axiosInstance.put("/auth/update-profile",updatedData);
-        return response.data;
-    }
-    catch(error){
-        throw error.response? error.response.data:error.message;
-    }
+const updateUserProfile=async(updatedData:FormData):Promise<UpdateProfileResponse>=>{
+    const response=await axiosInstance.put<UpdateProfileResponse>("/auth/update-profile",updatedData);
+    return response.data;
 }
 
 const checkUserAuth=async()=>{

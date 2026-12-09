@@ -42,10 +42,14 @@ const uploadFileToCloudinary=(file)=>{
 };
 
 
-const multerMiddleware=multer({dest:'uploads/'}).single('media');
-
+const profileUploadMiddleware=multer({
+    dest:"uploads/",
+    limits:{
+        fileSize:5*1024*1024
+    }
+}).single("media");
 
 module.exports={
     uploadFileToCloudinary,
-    multerMiddleware,
+    profileUploadMiddleware,
 }
