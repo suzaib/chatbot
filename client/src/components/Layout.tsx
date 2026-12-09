@@ -30,7 +30,7 @@ const Layout = ({ children, isThemeDialogOpen=false, toggleThemeDialog, isStatus
   }, [])
   return (
     <div className={`min-h-screen ${theme === 'dark' ? "bg-[#111b21] text-white" : "bg-gray-100 text-black"} flex-relative`}>
-      {!isMobile && <Sidebar />}
+      {!isMobile && <Sidebar isMobile={isMobile}/>}
       <div className={`flex-1 flex overflow-hidden ${isMobile ? "flex-col" : ""}`}>
         <AnimatePresence initial={false}>
           {(!selectedContact || !isMobile) && (
@@ -62,7 +62,7 @@ const Layout = ({ children, isThemeDialogOpen=false, toggleThemeDialog, isStatus
         </AnimatePresence>
       </div>
 
-      {isMobile && <Sidebar />}
+      {isMobile && <Sidebar isMobile={isMobile}/>}
 
       {isThemeDialogOpen && (
         <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50 z-50">
