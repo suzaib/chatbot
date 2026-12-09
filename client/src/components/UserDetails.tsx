@@ -29,28 +29,49 @@ const UserDetails = () => {
   const { user, setUser } = useUserStore();
   const { theme } = useThemeStore();
 
-  useEffect(() => {
-    if (user) {
-      setName(user.username || "");
-      setAbout(user.about || "");
+  //We create temporary URLs which occupy browser resources and should be released when the image is saved discarded or the component unmounts
+  useEffect(()=>{
+    return ()=>{
+      if(preview){
+        URL.revokeObjectURL(preview);
+      }
     }
-  }, [user])
+  },[preview]);
 
-  const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setProfilePicture(file);
-      setPreview(URL.createObjectURL(file));
+  const handleImageChange=(e:ChangeEvent<HTMLInputElement>)=>{
+    const file=e.target.files?.[0];
+
+    e.target.value="";
+
+    if(!file) return;
+
+    if(!file.type.startsWith("image/")){
+      toast.error("Please select a valid image");
+      return;
     }
+
+    if(file.size>5*1024*1024){
+      toast.error("Image size cannot exceed 5 MB");
+      return;
+    }
+
+    setProfilePicture(file);
+    setPreview(URL.createObjectURL(file));
   }
 
   const handleSave = async (field:ProfileField): Promise<void> => {
+    if(loading) return;
+    if(field==='name' && !name.trim()){
+      toast.error("Name can't be empty");
+      return;
+    }
 
+    if(field==='profile' && !profilePicture) return;
 
     try {
       setLoading(true);
       const formData = new FormData();
-      if (field === 'name') formData.append("username", name);
+      if (field === 'name') formData.append("username", name.trim());
       else if (field === 'about') formData.append("about", about);
 
 
@@ -128,6 +149,7 @@ const UserDetails = () => {
                   </div>
                   <input
                     type="file"
+                    disabled={loading}
                     id="profileUpload"
                     accept="image/*"
                     onChange={handleImageChange}
@@ -143,11 +165,13 @@ const UserDetails = () => {
                   onClick={() => {
                     handleSave("profile");
                   }}
+                  disabled={loading}
                   className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded"
                 >
                   {loading ? "Saving..." : "Change"}
                 </button>
                 <button
+                  disabled={loading}
                   onClick={() => {
                     setProfilePicture(null)
                     setPreview(null)
@@ -167,6 +191,7 @@ const UserDetails = () => {
               <div className="flex items-center">
                 {isEditingName ? (
                   <input
+                    disabled={loading}
                     id='name'
                     type='text'
                     value={name}
@@ -174,23 +199,26 @@ const UserDetails = () => {
                     className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 ${theme === 'dark' ? "bg-gray-700 text-white" : "bg-white text-black"}`} />
                 ) : (
                   <span className="w-full px-3 py-2">
-                    {user?.username || name}
+                    {user?.username ?? ""}
                   </span>
                 )}
 
                 {isEditingName ? (
                   <>
                     <button
+                      disabled={loading}
                       onClick={() => handleSave("name")}
                       className="ml-2 focus:outline-none">
                       <FaCheck className="h-5 w-5 text-green-500" />
                     </button>
                     <button
+                      disabled={loading}
                       onClick={() => setShowNameEmoji(!showNameEmoji)}
                       className="ml-2 focus:outline-none">
                       <FaSmile className="h-5 w-5 text-yellow-500" />
                     </button>
                     <button
+                      disabled={loading}
                       onClick={() => {
                         setName(user?.username??"");
                         setIsEditingName(false);
@@ -202,7 +230,11 @@ const UserDetails = () => {
                   </>
                 ) : (
                   <button
-                    onClick={() => setIsEditingName(!isEditingName)}
+                    disabled={loading}
+                    onClick={()=>{
+                      setName(user?.username??"");
+                      setIsEditingName(true);
+                    }}
                     className="ml-2 focus:outline-none">
                     <FaPencilAlt className="h-5 w-5 text-gray-500" />
                   </button>
@@ -223,6 +255,7 @@ const UserDetails = () => {
               <div className="flex items-center">
                 {isEditingAbout ? (
                   <input
+                    disabled={loading}
                     id='about'
                     type='text'
                     value={about}
@@ -230,23 +263,26 @@ const UserDetails = () => {
                     className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 ${theme === 'dark' ? "bg-gray-700 text-white" : "bg-white text-black"}`} />
                 ) : (
                   <span className="w-full px-3 py-2">
-                    {user?.about || about}
+                    {user?.about || ""}
                   </span>
                 )}
 
                 {isEditingAbout ? (
                   <>
                     <button
+                      disabled={loading}
                       onClick={() => handleSave("about")}
                       className="ml-2 focus:outline-none">
                       <FaCheck className="h-5 w-5 text-green-500" />
                     </button>
                     <button
+                      disabled={loading}
                       onClick={() => setShowAboutEmoji(!showAboutEmoji)}
                       className="ml-2 focus:outline-none">
                       <FaSmile className="h-5 w-5 text-yellow-500" />
                     </button>
                     <button
+                      disabled={loading}
                       onClick={() => {
                         setAbout(user?.about??"");
                         setIsEditingAbout(false);
@@ -258,7 +294,11 @@ const UserDetails = () => {
                   </>
                 ) : (
                   <button
-                    onClick={() => setIsEditingAbout(!isEditingAbout)}
+                    disabled={loading}
+                    onClick={()=>{
+                      setAbout(user?.about??"");
+                      setIsEditingAbout(true);
+                    }}
                     className="ml-2 focus:outline-none">
                     <FaPencilAlt className="h-5 w-5 text-gray-500" />
                   </button>
