@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ChangeEvent } from "react"
 import useUserStore from "../store/useUserStore";
 import useThemeStore from "../store/useThemeStore";
 import { toast } from "react-toastify";
@@ -6,15 +6,18 @@ import Layout from "./Layout";
 import { motion } from "framer-motion";
 import { FaCamera, FaCheck, FaPencilAlt, FaSmile } from "react-icons/fa";
 import { MdCancel } from "react-icons/md";
-import EmojiPicker from "emoji-picker-react";
+import EmojiPicker, {type EmojiClickData} from "emoji-picker-react";
+import { updateUserProfile } from "../services/user.service";
 
+type EditableTextField="name" | "about";
+type ProfileField=EditableTextField | "profile";
 
 const UserDetails = () => {
 
   const [name, setName] = useState("");
   const [about, setAbout] = useState("");
-  const [profilePicture, setProfilePicture] = useState(null);
-  const [preview, setPreview] = useState(null);
+  const [profilePicture, setProfilePicture] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
 
   const [isEditingName, setIsEditingName] = useState(false);
   const [isEditingAbout, setIsEditingAbout] = useState(false);
@@ -33,51 +36,57 @@ const UserDetails = () => {
     }
   }, [user])
 
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
+  const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     if (file) {
       setProfilePicture(file);
       setPreview(URL.createObjectURL(file));
     }
   }
 
-  const handleSave = (field) => {
+  const handleSave = async (field:ProfileField): Promise<void> => {
 
 
     try {
       setLoading(true);
       const formData = new FormData();
-      if (field === 'name') {
-        formData.append("username", name);
+      if (field === 'name') formData.append("username", name);
+      else if (field === 'about') formData.append("about", about);
+
+
+      if (profilePicture && field === 'profile') formData.append("media", profilePicture);
+
+      const updated = await updateUserProfile(formData);
+      if(updated.status !=='success' || !updated.data) throw new Error(updated.message || "Profile update failed");
+
+      setUser(updated.data);
+
+      if(field==='name'){
         setIsEditingName(false);
         setShowNameEmoji(false);
       }
-      else if (field === 'about') {
-        formData.append("about", about);
+      else if(field==='about'){
         setIsEditingAbout(false);
         setShowAboutEmoji(false);
       }
-
-      if (profilePicture && field === 'profile') {
-        formData.append("media", profilePicture);
+      if(field==='profile'){
+        setProfilePicture(null);
+        setPreview(null);
       }
 
-      const updated = await updateUserProfile(formData);
-      setUser(updated?.data);
-      setProfilePicture(null);
-      setPreview(null);
-
       toast.success("Profile Updated");
-      setLoading(false);
     }
 
     catch (error) {
       console.error(error);
       toast.error("failed to update profile");
     }
+    finally{
+      setLoading(false);
+    }
   }
 
-  const handleEmojiSelect = (emoji, field) => {
+  const handleEmojiSelect = (emoji: EmojiClickData, field: EditableTextField) => {
     if (field === 'name') {
       setName((prev) => prev + emoji.emoji);
       setShowNameEmoji(false);
@@ -183,6 +192,7 @@ const UserDetails = () => {
                     </button>
                     <button
                       onClick={() => {
+                        setName(user?.username??"");
                         setIsEditingName(false);
                         setShowNameEmoji(false);
                       }}
@@ -238,6 +248,7 @@ const UserDetails = () => {
                     </button>
                     <button
                       onClick={() => {
+                        setAbout(user?.about??"");
                         setIsEditingAbout(false);
                         setShowAboutEmoji(false);
                       }}
@@ -253,7 +264,7 @@ const UserDetails = () => {
                   </button>
                 )}
               </div>
-              {showNameEmoji && (
+              {showAboutEmoji && (
                 <div className="absolute z-10 -top-80">
                   <EmojiPicker onEmojiClick={(emoji) => handleEmojiSelect(emoji, "about")} />
                 </div>
