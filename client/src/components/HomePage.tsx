@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import ChatList from "../pages/ChatSection/ChatList";
 import Layout from "./Layout";
 import { motion } from 'framer-motion';
-import type { User } from "../types/user";
+import type { Contact } from "../types/contact";
 import { getAllUsers } from "../services/user.service";
 
 const HomePage = () => {
-  const [allUsers, setAllUsers] = useState<User[]>([]);
+  const [allUsers, setAllUsers] = useState<Contact[]>([]);
 
 
   //Async functions always return a promise
@@ -14,7 +14,7 @@ const HomePage = () => {
   const fetchAllUsers = async (): Promise<void> => {
     try {
       const result = await getAllUsers();
-      if (result.status === 'success') setAllUsers(result.data);
+      if (result.status === 'success' && result.data) setAllUsers(result.data);
     }
     catch (error) {
       console.error(error);

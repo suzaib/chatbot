@@ -1,10 +1,17 @@
 import axiosInstance from "./url.service"
+import type { Contact } from "../types/contact";
 import type {User} from "../types/user";
 
 interface UpdateProfileResponse{
     status:"success" | "error";
     message:string;
     data:User | null;
+}
+
+interface GetAllUsersResponse{
+    status:"success" | "error";
+    message:string;
+    data:Contact[] | null;
 }
 
 const sendOtp=async(email)=>{
@@ -53,14 +60,9 @@ const logoutUser=async()=>{
     }
 }
 
-const getAllUsers=async()=>{
-    try{
-        const response=await axiosInstance.get("/auth/users");
-        return response.data;
-    }
-    catch(error){
-        throw error.response? error.response.data:error.message;
-    }
+const getAllUsers=async():Promise<GetAllUsersResponse>=>{
+    const response=await axiosInstance.get<GetAllUsersResponse>("/auth/users");
+    return response.data;
 }
 
 export{

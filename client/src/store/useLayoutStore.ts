@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { User } from '../types/user';
+import type { Contact } from '../types/contact';
 
 
 interface LayoutState {
-    selectedContact: User | null;
-    setSelectedContact: (contact: User | null) => void; //void here means the function doesn't return a value
+    selectedContact: Contact | null;
+    setSelectedContact: (contact: Contact | null) => void; //void here means the function doesn't return a value
 }
 
 const useLayoutStore = create<LayoutState>()(
