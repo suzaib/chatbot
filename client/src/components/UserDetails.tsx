@@ -26,8 +26,10 @@ const UserDetails = () => {
 
   const [loading, setLoading] = useState(false);
 
-  const { user, setUser } = useUserStore();
-  const { theme } = useThemeStore();
+  const user=useUserStore((state)=>state.user);
+  const setUser=useUserStore((state)=>state.setUser);
+  const theme=useThemeStore((state)=>state.theme);
+
 
   //We create temporary URLs which occupy browser resources and should be released when the image is saved discarded or the component unmounts
   useEffect(()=>{
@@ -135,7 +137,7 @@ const UserDetails = () => {
             <div className="flex flex-col items-center">
               <div className="relative group">
                 <img
-                  src={preview || user?.profilePicture}
+                  src={preview || user?.profilePicture || "/default-avatar.png"}
                   alt="profile picture"
                   className="w-52 h-52 rounded-full mb-2 object-cover"
                 />
@@ -240,7 +242,7 @@ const UserDetails = () => {
                   </button>
                 )}
               </div>
-              {showNameEmoji && (
+              {showNameEmoji && !loading && (
                 <div className="absolute z-10 -top-80">
                   <EmojiPicker onEmojiClick={(emoji) => handleEmojiSelect(emoji, "name")} />
                 </div>
@@ -304,7 +306,7 @@ const UserDetails = () => {
                   </button>
                 )}
               </div>
-              {showAboutEmoji && (
+              {showAboutEmoji && !loading && (
                 <div className="absolute z-10 -top-80">
                   <EmojiPicker onEmojiClick={(emoji) => handleEmojiSelect(emoji, "about")} />
                 </div>
