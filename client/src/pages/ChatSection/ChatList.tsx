@@ -42,6 +42,7 @@ const ChatList = ({ contacts }: ChatListProps) => {
         <div className="relative">
           <FaSearch className={`absolute left-3 top-1/2 transform -translate-y-1/2 ${theme === 'dark' ? "text-gray-400" : "text-gray-800"}`} />
           <input
+            aria-label="Search contacts"
             type="text"
             placeholder="Search or start a new chat"
             className={`w-full pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 ${theme === 'dark' ? "bg-gray-800 text-white border-gray-700 placeholder-gray-500" : "bg-gray-100 text-black border-gray-200 placeholder-gray-400"}`}
@@ -51,7 +52,7 @@ const ChatList = ({ contacts }: ChatListProps) => {
 
         </div>
       </div>
-      <div className="overflow-y-auto flex-1 min-h-0]">
+      <div className="overflow-y-auto flex-1 min-h-0">
         {filteredContacts.length===0 && (
           <p className='p-4 text-center text-gray-500 text-sm'>
             {normalizedSearch? "No matching contacts found":"No contacts available"}
@@ -59,6 +60,9 @@ const ChatList = ({ contacts }: ChatListProps) => {
         )}
         {filteredContacts.map((contact) => (
           <motion.button
+            type="button"
+            aria-label={`Open chat with ${contact.username || "user"}`}
+            aria-pressed={selectedContact?._id===contact._id}
             key={contact._id}
             onClick={() => setSelectedContact(contact)}
             className={`p-3 w-full text-left focus-visible:ring-2 focus-visible:ring-green-500 flex items-center cursor-pointer ${selectedContact?._id === contact._id
@@ -87,10 +91,10 @@ const ChatList = ({ contacts }: ChatListProps) => {
                 )}
               </div>
               <div className="flex justify-between items-baseline">
-                <p className={`text-sm min-w-0 flex-1 truncate ${theme === 'dark' ? "text-gray-400" : "text-gray-500"} truncate`}>
+                <p className={`text-sm min-w-0 flex-1 truncate ${theme === 'dark' ? "text-gray-400" : "text-gray-500"}`}>
                   {contact?.conversation?.lastMessage?.content}
                 </p>
-                {user && contact.conversation && contact.conversation.unreadCount > 0 && contact.conversation.lastMessage?.receiver === user?._id && (
+                {user && contact.conversation && contact.conversation.unreadCount > 0 && contact.conversation.lastMessage?.receiver === user._id && (
                   <p className={`text-sm font-semibold w-6 h-6 flex items-center justify-center shrink-0 bg-yellow-500 ${theme === 'dark' ? "text-gray-800" : "text-gray-500"} rounded-full`}>
                     {contact.conversation.unreadCount}
                   </p>
