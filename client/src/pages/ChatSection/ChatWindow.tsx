@@ -179,7 +179,7 @@ const ChatWindow = ({ selectedContact, setSelectedContact }: ChatWindowProps) =>
 
       if(message.trim()) formData.append("content",message.trim());
 
-      if (message.trim()) formData.append("media", selectedFile, selectedFile.name);
+      if (selectedFile) formData.append("media", selectedFile, selectedFile.name);
 
       await sendMessage(formData);
 
@@ -251,7 +251,7 @@ const ChatWindow = ({ selectedContact, setSelectedContact }: ChatWindowProps) =>
       <div className="flex-1 flex flex-col items-center justify-center mx-auto h-screen text-center">
         <div className="max-w-md">
           <img
-            src={whatsappImage}
+            src="./whatsapp-logo.png"
             alt="chat-app"
             className="w-full h-auto"
           />
