@@ -83,7 +83,8 @@ const Login = () => {
   const {
     handleSubmit: handleOtpSubmit,
     formState: { errors: otpErrors },
-    setValue: setOtpValue
+    setValue: setOtpValue,
+    reset:resetOtpForm
   } = useForm<OtpFormData>({ 
     resolver: yupResolver(otpValidationSchema),
     defaultValues:{otp:""}
@@ -107,6 +108,7 @@ const Login = () => {
       setLoading(true);
       if (email) {
         const response = await sendOtp(email);
+        if(response.status!=='success') throw new Error(response.message || "Failed to send OTP");
         if (response.status === 'success') {
           toast.info("OTP is sent to your email");
           setUserEmailData({ email });
@@ -124,14 +126,15 @@ const Login = () => {
     }
   }
 
-  const onOtpSubmit = async () => {
+  const onOtpSubmit = async ({otp:otpString}:OtpFormData) => {
     try {
       setError("");
       setLoading(true);
       if (!userEmailData?.email) throw new Error("Email data is missing");
 
-      const otpString = otp.join("");
       const response=await verifyOtp(userEmailData.email,otpString);
+      if(response.status!=='success') throw new Error(response.message || "Failed to verify OTP");
+
       if (response.status === 'success') {
         toast.success("Otp is verified successfully");
         const user = response.data?.user;
@@ -146,7 +149,8 @@ const Login = () => {
     }
     catch (error) {
       console.error(error);
-      setError(error.message || "Failed to verify OTP");
+      setError(
+        error instanceof Error? error.message : "Failed to verify OTP");
     }
     finally {
       setLoading(false);
@@ -174,6 +178,7 @@ const Login = () => {
 
   const onProfileSubmit = async (data: ProfileFormData) => {
     try {
+      setError("");
       setLoading(true);
       const formData = new FormData();
       formData.append("username", data.username);
@@ -185,12 +190,13 @@ const Login = () => {
       if(response.status!=="success" || !response.data) throw new Error(response.message || "Failed to update profile");
       setUser(response.data);
       toast.success("Welcome back to sphinx");
-      navigate('/');
+      navigate('/home', {replace:true});
       resetLoginState();
     }
     catch (error) {
       console.error(error);
-      setError(error.message || "Failed to update user profile");
+      setError(
+        error instanceof Error ? error.message : "Failed to update user profile");
     }
     finally {
       setLoading(false);
@@ -210,7 +216,7 @@ const Login = () => {
     setStep(1);
     setUserEmailData(null);
     setOtp(["", "", "", "", "", ""]);
-    setOtpValue("otp","");
+    resetOtpForm();
     setError("");
   }
 
@@ -255,6 +261,7 @@ const Login = () => {
             <div className="flex">
               <div className="relative w-1/3">
                 <button
+                  disabled={loading}
                   type="button"
                   className={`flex-shrink-0 z-10 inline-flex items-center py-2.5 px-4 text-sm font-medium text-center ${theme === 'dark' ? "text-white bg-gray-700 border-gray-600" : "text-gray-900 bg-gray-100 border-gray-300"} border rounded-s-lg hover:bg-gray-200 focus:right-4 focus:outline-none focus:ring-gray-100`}>
 
@@ -292,6 +299,7 @@ const Login = () => {
                 key={idx}
                 id={`otp-${idx}`}
                 type="text"
+                inputMode='numeric'
                 maxLength={1}
                 value={dig}
                 onChange={(e) => handleOtpChange(idx, e.target.value)}
@@ -309,7 +317,11 @@ const Login = () => {
             {loading ? <Spinner /> : "Verify OTP"}
           </button>
 
-          <button type="button" onClick={handleBack} className={`w-full mt-2 ${theme === 'dark' ? "bg-gray-700 text-gray-300" : "bg-gray-200 text-gray-700"} py-2 rounded-md hover:bg-gray-300 transition flex items-center justify-center`}>
+          <button 
+            type="button" 
+            disabled={loading}
+            onClick={handleBack} 
+            className={`w-full mt-2 ${theme === 'dark' ? "bg-gray-700 text-gray-300" : "bg-gray-200 text-gray-700"} py-2 rounded-md hover:bg-gray-300 transition flex items-center justify-center`}>
             <FaArrowLeft className="mr-2" />
             Wrong Email? Go Back
           </button>
@@ -343,7 +355,7 @@ const Login = () => {
                     setProfilePictureFile(null);
                     }
                   } 
-                  className={`w-12 h-12 rounded-full cursor-pointer transition duration-300 ease-in-out transform hover:scale-110 ${selectedAvatar === avatar ? "ring-2 ring-green-500" : ""}`} />
+                  className={`w-12 h-12 rounded-full cursor-pointer transition duration-300 ease-in-out transform hover:scale-110 ${!profilePicture && selectedAvatar === avatar ? "ring-2 ring-green-500" : ""}`} />
               ))}
             </div>
           </div>
