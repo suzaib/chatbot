@@ -1,21 +1,26 @@
 //io is a function provided by socket.io and we use it to create a connection
 import {io} from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
+
+import useUserStore from '../store/useUserStore';
+
+
 
 
 //We declare socket outside the initialize socket, therefore it persists for the lifetime of this javascript
-let socket=null;
+let socket:Socket | null=null;
 
 //Since we have initialised socket outside, therefore even when initialize socket is called multiple times, it won't create a new socket each time
-const initializeSocket=()=>{
+const initializeSocket=():Socket=>{
 
     //If socket is already initialised, return that
     if(socket) return socket;
 
-    //Get the user and don't sync with changes 
-    const user=useUserStore().getState().user;
 
 
-    const BACKEND_URL=process.env.BACKEND_URL;
+    const BACKEND_URL=import.meta.env.VITE_BACKEND_URL;
+
+    if(!BACKEND_URL) throw new Error("Backend URL is missing");
 
     //Giving the backend url to connect this socket to the one running at backend
     socket=io(BACKEND_URL,{
@@ -27,7 +32,10 @@ const initializeSocket=()=>{
 
     //Connection Events
     socket.on("connect",()=>{
-        socket.emit("user_connected",user._id)
+
+        //Get the user and don't sync with changes 
+        const user=useUserStore.getState().user;
+        if(user?._id) socket?.emit("user_connected",user._id);
     })
 
     socket.on("connect_error",(error)=>{
@@ -42,19 +50,19 @@ const initializeSocket=()=>{
     return socket;
 }
 
-const getSocket=()=>{
+const getSocket=():Socket=>{
     if(!socket) return initializeSocket();
     return socket;
 }
 
-const disconnectSocket=()=>{
+const disconnectSocket=():void=>{
     if(socket){
         socket.disconnect();
         socket=null;
     }
 }
 
-module.exports={
+export {
     initializeSocket,
     getSocket,
     disconnectSocket
