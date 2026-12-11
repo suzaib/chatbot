@@ -13,8 +13,14 @@ let socket:Socket | null=null;
 //Since we have initialised socket outside, therefore even when initialize socket is called multiple times, it won't create a new socket each time
 const initializeSocket=():Socket=>{
 
-    //If socket is already initialised, return that
-    if(socket) return socket;
+    //If the connection is lost and then restored again, we need to connect the socket again
+    if(socket){
+
+        //If the socket is not connected to the user and not active
+        //Checking both prevents us from unnecessarily interfering with an ongoing automatic reconnection attempt
+        if(!socket.connected && !socket.active) socket.connect();
+        return socket;
+    }
 
 
 
@@ -51,8 +57,7 @@ const initializeSocket=():Socket=>{
 }
 
 const getSocket=():Socket=>{
-    if(!socket) return initializeSocket();
-    return socket;
+    return initializeSocket();
 }
 
 const disconnectSocket=():void=>{
