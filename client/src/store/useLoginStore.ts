@@ -20,7 +20,7 @@ interface LoginState{
     userEmailData:UserEmailData | null;
     
     setStep:(step:number)=>void;
-    setUserEmailData:(data:UserEmailData)=>void;
+    setUserEmailData:(data:UserEmailData|null)=>void;
     resetLoginState:()=>void;
 }
 

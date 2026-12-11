@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useState,useEffect } from 'react';
+import type { ChangeEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {useForm} from "react-hook-form";
+import {toast} from "react-toastify";
 import useLoginStore from '../../store/useLoginStore.js';
 import useUserStore from "../../store/useUserStore.js";
 import useThemeStore from "../../store/useThemeStore";
 import { motion } from 'framer-motion';
-import { sendOtp, verifyOtp } from "../../services/user.service.js";
+import { sendOtp, verifyOtp,updateUserProfile } from "../../services/user.service.js";
 
 
 
@@ -25,15 +29,23 @@ const loginValidationSchema = yup
 const otpValidationSchema = yup
   .object()
   .shape({
-    otp: yup.string().length(6, "OTP must be exactly 6 digits").required("OTP is required")
+    otp: yup.string()
+    .matches(/^[0-9]{6}$/,"OTP must be exactly 6 digits")
+    .required("OTP is required")
   })
 
 const profileValidationSchema = yup
   .object()
   .shape({
-    username: yup.string().required("username is required"),
-    agreed: yup.bool().oneOf([true], "You must accept the terms and conditions")
+    username: yup.string().trim().required("username is required"),
+    agreed: yup.boolean()
+    .oneOf([true], "You must accept the terms and conditions")
+    .required("You must accept the terms and conditions")
   })
+
+type LoginFormData=yup.InferType<typeof loginValidationSchema>;
+type OtpFormData=yup.InferType<typeof otpValidationSchema>;
+type ProfileFormData=yup.InferType<typeof profileValidationSchema>;
 
 
 //Avatars
@@ -47,17 +59,16 @@ const avatars = [
 ]
 const Login = () => {
   const { step, setStep, userEmailData, setUserEmailData, resetLoginState } = useLoginStore();
-  const [email, setEmail] = useState("");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [selectedAvatar, setSelectedAvatar] = useState(avatars[0]);
 
-  const [profilePictureFile, setProfilePictureFile] = useState(null); //This stores the actual file
-  const [profilePicture, setProfilePicture] = useState(null);  //This stores the url of the image
+  const [profilePictureFile, setProfilePictureFile] = useState<File|null>(null); //This stores the actual file
+  const [profilePicture, setProfilePicture] = useState<string|null>(null);  //This stores the url of the image
 
   const [error, setError] = useState("");
-  const navigate = useNavigation();
+  const navigate = useNavigate();
 
-  const { theme, setTheme } = useThemeStore();
+  const theme=useThemeStore((state)=>state.theme);
 
   const { setUser } = useUserStore();
 
@@ -67,23 +78,32 @@ const Login = () => {
     register: loginRegister,
     handleSubmit: handleLoginSubmit,
     formState: { errors: loginErrors },
-  } = useForm({ resolver: yupResolver(loginValidationSchema) });
+  } = useForm<LoginFormData>({ resolver: yupResolver(loginValidationSchema) });
 
   const {
     handleSubmit: handleOtpSubmit,
     formState: { errors: otpErrors },
     setValue: setOtpValue
-  } = useForm({ resolver: yupResolver(otpValidationSchema) })
+  } = useForm<OtpFormData>({ 
+    resolver: yupResolver(otpValidationSchema),
+    defaultValues:{otp:""}
+  });
 
   const {
     register: profileRegister,
     handleSubmit: handleProfileSubmit,
     formState: { errors: profileErrors },
     watch
-  } = useForm({ resolver: yupResolver(profileValidationSchema) });
+  } = useForm<ProfileFormData>({ 
+    resolver: yupResolver(profileValidationSchema),
+    defaultValues:{
+      username:"",
+      agreed:false
+    } });
 
-  const onLoginSubmit = async () => {
+  const onLoginSubmit = async ({email}:LoginFormData) => {
     try {
+      setError("");
       setLoading(true);
       if (email) {
         const response = await sendOtp(email);
@@ -96,7 +116,8 @@ const Login = () => {
     }
     catch (error) {
       console.error(error);
-      setError(error.message || "Failed to send OTP");
+      setError(
+        error instanceof Error? error.message : "Failed to send OTP");
     }
     finally {
       setLoading(false);
@@ -105,19 +126,19 @@ const Login = () => {
 
   const onOtpSubmit = async () => {
     try {
+      setError("");
       setLoading(true);
-      if (!userEmailData) throw new Error("Email data is missing");
+      if (!userEmailData?.email) throw new Error("Email data is missing");
 
       const otpString = otp.join("");
-      let response;
-      if (userEmailData?.email) response = await verifyOtp(email, otpString);
+      const response=await verifyOtp(userEmailData.email,otpString);
       if (response.status === 'success') {
         toast.success("Otp is verified successfully");
         const user = response.data?.user;
         if (user?.username && user?.profilePicture) {
           setUser(user);
           toast.success("Welcome to sphinx");
-          navigate('/');
+          navigate('/home',{replace:true});
           resetLoginState();
         }
         else setStep(3);
@@ -132,24 +153,37 @@ const Login = () => {
     }
   }
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
+  const handleFileChange = (e:ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     if (file) {
+      if(!file.type.startsWith("image/")){
+        setError("Please select a valid image");
+        return;
+      }
+      setError("");
       setProfilePictureFile(file);
       setProfilePicture(URL.createObjectURL(file));
     }
   }
 
-  const onProfileSubmit = async (data) => {
+  useEffect(()=>{
+    return ()=>{
+      if(profilePicture) URL.revokeObjectURL(profilePicture);
+    }
+  },[profilePicture])
+
+  const onProfileSubmit = async (data: ProfileFormData) => {
     try {
       setLoading(true);
       const formData = new FormData();
       formData.append("username", data.username);
-      formData.append("agreed", data.agreed);
+      formData.append("agreed", String(data.agreed));
       if (profilePictureFile) formData.append("media", profilePictureFile);
       else formData.append("profilePicture", selectedAvatar);
 
-      await updatedUserProfile(formData);
+      const response=await updateUserProfile(formData);
+      if(response.status!=="success" || !response.data) throw new Error(response.message || "Failed to update profile");
+      setUser(response.data);
       toast.success("Welcome back to sphinx");
       navigate('/');
       resetLoginState();
@@ -163,11 +197,12 @@ const Login = () => {
     }
   }
 
-  const handleOtpChange = (idx, val) => {
+  const handleOtpChange = (idx:number, val:string) => {
+    if(!/^[0-9]?$/.test(val)) return;
     const newOtp = [...otp]; //Creating a copy of the old otp array
     newOtp[idx] = val;
     setOtp(newOtp);
-    setOtpValue("otp", newOtp.join(""));
+    setOtpValue("otp", newOtp.join(""),{ shouldValidate:true});
     if (val && idx < 5) document.getElementById(`otp-${idx + 1}`)?.focus();
   }
 
@@ -175,16 +210,17 @@ const Login = () => {
     setStep(1);
     setUserEmailData(null);
     setOtp(["", "", "", "", "", ""]);
+    setOtpValue("otp","");
     setError("");
   }
 
-  const ProgressBar = () => {
+  const ProgressBar = () => (
     <div className={`w-full ${theme === 'dark' ? "bg-gray-700" : "bg-gray-200"} rounded-full h-2.5 mb-6`}>
       <div className="bg-green-500 h-2.5 rounded-full transition-all duration-500 ease-in-out"
         style={{ width: `${(step / 3) * 100}%` }}>
       </div>
     </div>
-  }
+  )
 
   return (
     <div className={`min-h-screen ${theme === 'dark' ? "bg-gray-900" : "bg-gradient-to-br from-green-400 to-blue-500"} flex items-center p-4 overflow-hidden`}>
@@ -192,7 +228,7 @@ const Login = () => {
         initial={{ opacity: 0, y: -50 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className={`${theme === 'dark' ? "bg-gray-800 text-white" : "bg-white"} pd-6 md:p-8 rounded-lg shadow-2xl w-full max-w-md relative z-10`}
+        className={`${theme === 'dark' ? "bg-gray-800 text-white" : "bg-white"} p-6 md:p-8 rounded-lg shadow-2xl w-full max-w-md relative z-10`}
       >
         <motion.div
           initial={{ scale: 0 }}
@@ -203,9 +239,9 @@ const Login = () => {
           <FaWhatsapp className="w-16 h-16 text-white" />
         </motion.div>
 
-        <h1 className={`text-3xl font-bold text-center mb-6 ${theme === "dark" ? "text-white" : "text-gray-800"}`}></h1>
+        <h1 className={`text-3xl font-bold text-center mb-6 ${theme === "dark" ? "text-white" : "text-gray-800"}`}>
         Whatsapp Login
-      </h1>
+        </h1>
       <ProgressBar />
 
       {error && <p className="text-red-500 text-center mb-4">{error}</p>}
@@ -227,8 +263,6 @@ const Login = () => {
               <input
                 type="text"
                 {...loginRegister("email")}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
                 placeholder="Email"
                 className={`w-2/3 px-4 py-2 border ${theme === 'dark' ? "bg-gray-700 border-gray-600 text-white" : "bg-white border-gray-300"} rounded-md focus:outline-none focus:right-2 focus:ring-green-500 ${loginErrors.email ? "border-red-500" : ""}`} />
             </div>
@@ -250,7 +284,7 @@ const Login = () => {
       {step === 2 && (
         <form onSubmit={handleOtpSubmit(onOtpSubmit)} className="space-y-4">
           <p className={`text-center ${theme === 'dark' ? "text-gray-300" : "text-gray-600"} mb-4`}>
-            Please enter the 6 digit otp sent to {userEmailData.email}
+            Please enter the 6 digit otp sent to {userEmailData?.email}
           </p>
           <div className='flex justify-between'>
             {otp.map((dig, idx) => (
@@ -301,7 +335,15 @@ const Login = () => {
 
             <div className='flex flex-wrap justify-center gap-2'>
               {avatars.map((avatar, idx) => (
-                <img key={idx} src={avatar} alt={`Avatar-${idx + 1}`} onClick={() => setSelectedAvatar(avatar)} className={`w-12 h-12 rounded-full cursor-pointer transition duration-300 ease-in-out transform hover:scale-110 ${selectedAvatar === avatar ? "ring-2 ring-green-500" : ""}`} />
+                <img 
+                  key={idx} src={avatar} alt={`Avatar-${idx + 1}`} 
+                  onClick={()=>{ 
+                    setSelectedAvatar(avatar);
+                    setProfilePicture(null);
+                    setProfilePictureFile(null);
+                    }
+                  } 
+                  className={`w-12 h-12 rounded-full cursor-pointer transition duration-300 ease-in-out transform hover:scale-110 ${selectedAvatar === avatar ? "ring-2 ring-green-500" : ""}`} />
               ))}
             </div>
           </div>
@@ -312,7 +354,7 @@ const Login = () => {
               {...profileRegister("username")}
               type="text"
               placeholder="Username"
-              className={`w-full pl-10 pr-3 py-2 border {theme==='dark'? "bg-gray-700 border-gray-600 text-white":"bg-white border-gray-300"} rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 text-lg`}
+              className={`w-full pl-10 pr-3 py-2 border ${theme==='dark'? "bg-gray-700 border-gray-600 text-white":"bg-white border-gray-300"} rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 text-lg`}
             />
 
             {profileErrors.username && (
@@ -325,6 +367,7 @@ const Login = () => {
           <div className='flex items-center space-x-2'>
             <input
               {...profileRegister('agreed')}
+              id="terms"
               type="checkbox"
               className={`rounded ${theme === 'dark' ? "text-green-500 bg-gray-700" : "text-green-500"} focus:ring-green-500`}
             />

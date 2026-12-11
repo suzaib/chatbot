@@ -21,14 +21,13 @@ const sendOTP=async(req,res)=>{
             user.emailOTP=otp;
             user.emailOTPExpiry=expiry;
             await user.save();
+            await sendOTPToEmail(email,otp);
 
             return response(res,200,'OTP Sent to your email',{email})
         }
-        
-        await User.save();
-        await sendOTPToEmail(email,otp);
 
-        return response(res,200,'Otp sent successfully',user)
+        return response(res,400,"Email is required");
+
     } catch (error) {
         console.error(error);
         return response(res,500,'Internal Server Error')
@@ -39,6 +38,9 @@ const sendOTP=async(req,res)=>{
 //Verifying the OTP
 const verifyOTP=async(req,res)=>{
     const {email,otp}=req.body;
+
+    if(!email || !otp) return response(res,400,"Email and OTP are required");
+    
     try{
         let user;
         if(email){
@@ -60,7 +62,18 @@ const verifyOTP=async(req,res)=>{
             maxAge:1000*60*60*24*365
         });
 
-        return response(res,200,'OTP Verified');
+        return response(res,200,'OTP Verified',{
+            user:{
+                _id:user._id,
+                email:user.email,
+                username:user.username,
+                profilePicture:user.profilePicture,
+                about:user.about,
+                isVerified:user.isVerified,
+                isOnline:user.isOnline,
+                lastSeen:user.lastSeen
+            }
+        });
     }
     catch(error){
         console.error(error);
