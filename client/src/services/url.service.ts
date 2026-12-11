@@ -1,6 +1,9 @@
 import axios from "axios";
 
-const apiUrl=`${process.env.REACT_APP_API_URL}/api`;
+const BACKEND_URL=import.meta.env.VITE_BACKEND_URL;
+if(!BACKEND_URL) throw new Error("Backend URL is missing");
+
+const apiUrl=`${BACKEND_URL}/api`;
 
 const axiosInstance=axios.create({
     baseURL:apiUrl,
