@@ -1,7 +1,7 @@
 import type { User } from "./user";
 import type { Reaction } from "./reaction";
 
-export type MessageStatus = "sent" | "delivered" | "read" | "failed";
+export type MessageStatus = "send" | "delivered" | "read" | "failed";
 
 export interface Message {
     _id: string;

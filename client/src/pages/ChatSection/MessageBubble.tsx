@@ -3,31 +3,42 @@ import { FaCheck, FaCheckDouble, FaPlus, FaRegCopy, FaSmile } from "react-icons/
 import { HiDotsVertical } from "react-icons/hi";
 import { RxCross2 } from "react-icons/rx";
 import useOutsideClick from "../../hooks/useOutsideClick";
-import EmojiPicker from "emoji-picker-react";
+import EmojiPicker, {Theme} from "emoji-picker-react";
 import { MdDelete } from "react-icons/md";
+import type { User } from "../../types/user";
+import type { Message } from "../../types/message";
+import {format} from "date-fns";
 
-const MessageBubble = ({ message, theme, onReact, currentUser, deleteMessage }) => {
+interface MessageBubbleProps{
+  message:Message;
+  theme:"dark"|"light";
+  onReact:(messageId:string,emoji:string)=>void;
+  currentUser:User | null;
+  deleteMessage:(messageId:string)=>Promise<boolean>;
+}
+
+const MessageBubble = ({ message, theme, onReact, currentUser, deleteMessage }:MessageBubbleProps) => {
 
   const quickReactions = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showReactions, setShowReactions] = useState(false);
 
-  const messageRef = useRef(null);
+  const messageRef = useRef<HTMLDivElement | null>(null);
   const [showOptions, setShowOptions] = useState(false);
 
-  const optionRef = useRef(null);
+  const optionRef = useRef<HTMLDivElement | null>(null);
 
-  const emojiPickerRef = useRef(null);
-  const reactionMenuRef = useRef(null);
+  const emojiPickerRef = useRef<HTMLDivElement | null>(null);
+  const reactionMenuRef = useRef<HTMLDivElement | null>(null);
 
-  const isUserMessage = message.sender?._id === currentUser?._id;
+  const isUserMessage = !!currentUser && message.sender?._id === currentUser?._id;
 
   const bubbleClass = isUserMessage ? `chat-end` : `chat-start`;
 
   const bubbleContentClass = isUserMessage ? `chat-bubble md:max-w-[50%] min-w-[130px] ${theme === 'dark' ? "bg-[#144d38] text-white" : "bg-[#d9fdd3] text-black"}` :
     `chat-bubble md:max-w-[50%] min-w-[130px] ${theme === 'dark' ? "bg-[#144d38] text-white" : "bg-[#d9fdd3] text-black"}`;
 
-  const handleReact = (emoji) => {
+  const handleReact = (emoji:string) => {
     onReact(message._id, emoji);
     setShowEmojiPicker(false);
     setShowReactions(false);
@@ -45,21 +56,30 @@ const MessageBubble = ({ message, theme, onReact, currentUser, deleteMessage }) 
     if (showOptions) setShowOptions(false);
   });
 
-  if (message === 0) return;
-
+  const createdAt=new Date(message.createdAt);
   return (
-    <div className={`chat-${bubbleClass}`}>
+    <div className={`chat ${bubbleClass}`}>
       <div
         ref={messageRef}
-        className={`${bubbleContentClass} relative group}`}
+        className={`${bubbleContentClass} relative group`}
       >
         <div className="flex justify-center gap-2">
           {message.contentType === 'text' && <p className="mr-2">{message.content}</p>}
           {message.contentType === 'image' && (
             <div>
               <img
-                src={message.imageOrVideoUrl}
+                src={message.imageOrVideoURL}
                 alt="image-video"
+                className="rounded-lg max-w-xs"
+              />
+              <p className="mt-1">{message.content}</p>
+            </div>
+          )}
+          {message.contentType==='video' && (
+            <div>
+              <video
+                src={message.imageOrVideoURL}
+                controls
                 className="rounded-lg max-w-xs"
               />
               <p className="mt-1">{message.content}</p>
@@ -68,7 +88,9 @@ const MessageBubble = ({ message, theme, onReact, currentUser, deleteMessage }) 
         </div>
 
         <div className="self-end flex items-center justify-center justify-end gap-1 text-xs opacity-60 mt-2 ml-2">
-          <span>{format(new Date(message.createdAt), "HH:mm")}</span>
+          <span>
+            {!Number.isNaN(createdAt.getTime())? format(createdAt,"HH:mm"):""}
+          </span>
           {isUserMessage && (
             <>
               {message.messageStatus === 'send' && <FaCheck size={12} />}
@@ -81,15 +103,25 @@ const MessageBubble = ({ message, theme, onReact, currentUser, deleteMessage }) 
         <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity z-20">
           <button
             className={`p-1 rounded-full ${theme === 'dark' ? "text-white" : "text-gray-800"}`}
-            onClick={() => setShowOptions((prev) => !prev)}
+            onPointerDown={(e)=>e.stopPropagation()}
+            onClick={() =>{
+              setShowEmojiPicker(false);
+              setShowReactions(false);
+              setShowOptions((prev) => !prev)}
+            }
           >
             <HiDotsVertical size={18} />
           </button>
         </div>
 
-        <div className={`absolute ${isUserMessage ? "-left-10" : "-right-10"} top-1/2 transform -transition-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col gap-2`}>
+        <div className={`absolute ${isUserMessage ? "-left-10" : "-right-10"} top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col gap-2`}>
           <button
-            onClick={() => setShowReactions(true)}
+            onPointerDown={(e)=>e.stopPropagation()}
+            onClick={() =>{
+              setShowOptions(false);
+              setShowEmojiPicker(false);
+              setShowReactions((prev)=>!prev)}
+            }
             className={`p-2 rounded-full shadow-lg ${theme === 'dark' ? "bg-[#202c33] hover:bg-[#202c33]/80" : "bg-white hover:bg-gray-100"}`}>
             <FaSmile className={`${theme === 'dark' ? "text-gray-300" : "text-gray-600"}`} />
           </button>
@@ -127,7 +159,7 @@ const MessageBubble = ({ message, theme, onReact, currentUser, deleteMessage }) 
             <div className="relative">
               <EmojiPicker
                 onEmojiClick={(emojiObject) => handleReact(emojiObject.emoji)}
-                theme={theme}
+                theme={theme==='dark'? Theme.DARK : Theme.LIGHT}
               />
 
               <button
@@ -157,7 +189,9 @@ const MessageBubble = ({ message, theme, onReact, currentUser, deleteMessage }) 
           >
             <button
               onClick={() => {
-                if (message.contentType === 'text') navigator.clipboard.writeText(message.content);
+                if (message.contentType === 'text' && message.content!==undefined) void navigator.clipboard.writeText(message.content).catch(console.error);
+                //The catch at the end handles potential clipboard failures like permission denied by browser
+
                 setShowOptions(false);
               }}
               className="flex items-center w-full px-4 py-2 gap-3 rounded-lg"
@@ -168,9 +202,9 @@ const MessageBubble = ({ message, theme, onReact, currentUser, deleteMessage }) 
 
             {isUserMessage && (
               <button
-                onClick={() => {
-                  deleteMessage(message?._id);
-                  setShowOptions(false);
+                onClick={async() => {
+                  const success=await deleteMessage(message._id);
+                  if(success) setShowOptions(false);
                 }}
                 className="flex items-center w-full px-4 py-2 gap-3 rounded-lg text-red-600"
               >
