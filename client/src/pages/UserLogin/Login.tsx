@@ -109,11 +109,10 @@ const Login = () => {
       if (email) {
         const response = await sendOtp(email);
         if(response.status!=='success') throw new Error(response.message || "Failed to send OTP");
-        if (response.status === 'success') {
-          toast.info("OTP is sent to your email");
-          setUserEmailData({ email });
-          setStep(2);
-        }
+
+        toast.info("OTP is sent to your email");
+        setUserEmailData({ email });
+        setStep(2);
       }
     }
     catch (error) {
@@ -135,17 +134,17 @@ const Login = () => {
       const response=await verifyOtp(userEmailData.email,otpString);
       if(response.status!=='success') throw new Error(response.message || "Failed to verify OTP");
 
-      if (response.status === 'success') {
-        toast.success("Otp is verified successfully");
-        const user = response.data?.user;
-        if (user?.username && user?.profilePicture) {
-          setUser(user);
-          toast.success("Welcome to sphinx");
-          navigate('/home',{replace:true});
-          resetLoginState();
-        }
-        else setStep(3);
+      toast.success("Otp is verified successfully");
+      const user = response.data?.user;
+      if(!user) throw new Error("User data is missing");
+
+      if (user.username && user.profilePicture) {
+        setUser(user);
+        toast.success("Welcome to sphinx");
+        navigate('/home',{replace:true});
+        resetLoginState();
       }
+      else setStep(3);
     }
     catch (error) {
       console.error(error);
@@ -229,7 +228,7 @@ const Login = () => {
   )
 
   return (
-    <div className={`min-h-screen ${theme === 'dark' ? "bg-gray-900" : "bg-gradient-to-br from-green-400 to-blue-500"} flex items-center p-4 overflow-hidden`}>
+    <div className={`min-h-screen ${theme === 'dark' ? "bg-gray-900" : "bg-gradient-to-br from-green-400 to-blue-500"} flex items-center justify-center p-4 overflow-hidden`}>
       <motion.div
         initial={{ opacity: 0, y: -50 }}
         animate={{ opacity: 1, y: 0 }}
@@ -282,6 +281,7 @@ const Login = () => {
 
           <button
             type="submit"
+            disabled={loading}
             className="w-full bg-green-500 text-white py-2 rounded-md hover:bg-green-600 transition">
             {loading ? <Spinner /> : "Send OTP"}
           </button>
@@ -313,7 +313,10 @@ const Login = () => {
             </p>
           )}
 
-          <button type="submit" className="w-full bg-green-500 text-white py-2 rounded-md hover:bg-green-600 transition">
+          <button
+            disabled={loading} 
+            type="submit" 
+            className="w-full bg-green-500 text-white py-2 rounded-md hover:bg-green-600 transition">
             {loading ? <Spinner /> : "Verify OTP"}
           </button>
 
