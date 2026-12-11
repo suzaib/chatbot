@@ -1,68 +1,93 @@
 import axiosInstance from "./url.service"
 import type { Contact } from "../types/contact";
 import type {User} from "../types/user";
+import axios from "axios";
 
-interface UpdateProfileResponse{
+interface ApiResponse<T>{
     status:"success" | "error";
     message:string;
-    data:User | null;
+    data:T|null;
 }
 
-interface GetAllUsersResponse{
-    status:"success" | "error";
-    message:string;
-    data:Contact[] | null;
+type UpdateProfileResponse=ApiResponse<User>;
+type GetAllUsersResponse=ApiResponse<Contact[]>;
+type SendOtpResponse=ApiResponse<{email:string}>;
+type VerifyOtpResponse=ApiResponse<{user:User}>;
+type CheckAuthResponse=ApiResponse<User>;
+type LogoutResponse=ApiResponse<null>;
+
+type AuthResult=|{isAuthenticated:true; user:User} | {isAuthenticated:false};
+
+const handleApiError=(error:unknown):never=>{
+    if(axios.isAxiosError<{message?:string}>(error)){
+        throw new Error(error.response?.data.message || error.message);
+    }
+
+    if(error instanceof Error) throw new error;
+    throw new Error("An unexpected error occured");
 }
 
-const sendOtp=async(email)=>{
+const sendOtp=async(email:string):Promise<SendOtpResponse>=>{
     try{
-        const response=await axiosInstance.post("/auth/send-otp",{email});
+        const response=await axiosInstance.post<SendOtpResponse>("/auth/send-otp",{email});
         return response.data;
     }
     catch(error){
-        throw error.response? error.response.data:error.message;
+        handleApiError(error);
     }
 }
 
-const verifyOtp=async(email,otp)=>{
+const verifyOtp=async(email:string,otp:string):Promise<VerifyOtpResponse>=>{
     try{
-        const response=await axiosInstance.post("/auth/verify-otp",{email,otp});
+        const response=await axiosInstance.post<VerifyOtpResponse>("/auth/verify-otp",{email,otp});
         return response.data;
     }
     catch(error){
-        throw error.response? error.response.data:error.message;
+        handleApiError(error);
     }
 }
 
 const updateUserProfile=async(updatedData:FormData):Promise<UpdateProfileResponse>=>{
-    const response=await axiosInstance.put<UpdateProfileResponse>("/auth/update-profile",updatedData);
-    return response.data;
-}
-
-const checkUserAuth=async()=>{
     try{
-        const response=await axiosInstance.get("/auth/check-auth");
-        if(response.data.status==='success') return {isAuthenticated:true,user:response?.data?.data};
-        return {isAuthenticated:false};
-    }
-    catch(error){
-        throw error.response? error.response.data:error.message;
-    }
-}
-
-const logoutUser=async()=>{
-    try{
-        const response=await axiosInstance.get("/auth/logout");
+        const response=await axiosInstance.put<UpdateProfileResponse>("/auth/update-profile",updatedData);
         return response.data;
     }
     catch(error){
-        throw error.response? error.response.data:error.message;
+        handleApiError(error);
+    }
+}
+
+const checkUserAuth=async():Promise<AuthResult>=>{
+    try{
+        const response=await axiosInstance.get<CheckAuthResponse>("/auth/check-auth");
+        if(response.data.status==='success') return {isAuthenticated:true,user:response.data.data};
+        return {isAuthenticated:false};
+    }
+    catch(error){
+        if(axios.isAxiosError(error) && error.response?.status===401) return {isAuthenticated:false};
+        handleApiError(error);
+    }
+}
+
+const logoutUser=async():Promise<LogoutResponse>=>{
+    try{
+        const response=await axiosInstance.post<LogoutResponse>("/auth/logout");
+        if(response.data.status!=="success") throw new Error(response.data.message || "Failed to log out");
+        return response.data;
+    }
+    catch(error){
+        handleApiError(error);
     }
 }
 
 const getAllUsers=async():Promise<GetAllUsersResponse>=>{
-    const response=await axiosInstance.get<GetAllUsersResponse>("/auth/users");
-    return response.data;
+    try{
+        const response=await axiosInstance.get<GetAllUsersResponse>("/auth/users");
+        return response.data;
+    }
+    catch(error){
+        handleApiError(error);
+    }
 }
 
 export{
