@@ -1,9 +1,9 @@
 import useThemeStore from "../../store/useThemeStore";
-import { logoutUser } from "../../services/logoutUser"
+import { logoutUser } from "../../services/user.service";
 import useUserStore from "../../store/useUserStore";
 import { toast } from "react-toastify";
 import Layout from "../../components/Layout";
-import { Theme } from "emoji-picker-react";
+import { NavLink } from "react-router-dom";
 import {useState} from "react";
 import { FaComment, FaMoon, FaQuestionCircle, FaSearch, FaSignOutAlt, FaSun, FaUser } from "react-icons/fa";
 const Settings = () => {
@@ -13,7 +13,7 @@ const Settings = () => {
   const { theme } = useThemeStore();
   const { user, clearUser } = useUserStore();
   const toggleThemeDialog = () => {
-    setIsDialogOpen(!isThemeDialogOpen);
+    setIsDialogOpen((prev)=>!prev);
   }
 
   const handleLogout = async () => {
@@ -23,7 +23,8 @@ const Settings = () => {
       toast.success("User logged out successfully");
     }
     catch (error) {
-      console.error("failed to logout", error)
+      console.error("failed to logout", error);
+      toast.error("Failed to logout. Please try again");
     }
   }
   return (
@@ -32,7 +33,7 @@ const Settings = () => {
       toggleThemeDialog={toggleThemeDialog}
     >
       <div className={`flex h-screen ${theme === 'dark' ? "bg-[rgb(17,27,33)] text-white" : "bg-white text-black"}`}>
-        <div className={`w-[400px] border-r ${theme === 'dark' ? "broder-gray-600" : "border-gray-200"}`}>
+        <div className={`w-[400px] border-r ${theme === 'dark' ? "border-gray-600" : "border-gray-200"}`}>
           <div className="p-4">
             <h1 className="text-xl font-semibold mb-4">
               Settings
@@ -47,7 +48,7 @@ const Settings = () => {
 
             <div className={`flex items-center gap-4 p-3 ${theme === 'dark' ? "hover:bg-[#202c33]" : "hover:bg-gray-100"} rounded-lg cursor-pointer mb-4`}>
               <img
-                src={user.profilePicture}
+                src={user?.profilePicture}
                 alt="profile"
                 className="w-14 h-14 rounded-full"
               />
@@ -62,25 +63,25 @@ const Settings = () => {
               <div className="space-y-1">
                 {[
                   { icon: FaUser, label: "Account", href: "/user-profile" },
-                  { icon: FaComment, label: "Chats", href: "/user-profile" },
+                  { icon: FaComment, label: "Chats", href: "/home" },
                   { icon: FaQuestionCircle, label: "Help", href: "/help" }
-                ].map((item) => {
-                  <Link
+                ].map((item) => (
+                  <NavLink
                     key={item.label}
                     to={item.href}
-                    className={`w-full items-center gap-3 p-2 rounded ${theme === 'dark' ? "text-white hover:bg-[#202c33]" : "text-black hover:bg-gray-100"}`}
+                    className={`w-full flex items-center gap-3 p-2 rounded ${theme === 'dark' ? "text-white hover:bg-[#202c33]" : "text-black hover:bg-gray-100"}`}
                   >
                     <item.icon className="h-5 w-5" />
                     <div className={`border-b ${theme === 'dark' ? "border-gray-700" : "border-gray-200"} w-full p-4`}>
                       {item.label}
                     </div>
-                  </Link>
-                })}
+                  </NavLink>
+                ))}
 
                 {/*theme button */}
                 <button
                   onClick={toggleThemeDialog}
-                  className={`w-full items-center gap-3 p-2 rounded ${theme==='dark'? "text-white hover:bg-[#202c33]":"text-black hover:bg-gray-100"}`}
+                  className={`w-full flex items-center gap-3 p-2 rounded ${theme==='dark'? "text-white hover:bg-[#202c33]":"text-black hover:bg-gray-100"}`}
                 >
                   {theme==='dark'? (
                     <FaMoon className="h-5 w-5"/>
@@ -88,7 +89,7 @@ const Settings = () => {
                     <FaSun className="h-5 w-5"/>
                   }
 
-                  <div className={`flex flex-col text-center text-start border-b ${theme==='dark'?"border-gray-700":"border-gray-200"} w-full p-2`}>
+                  <div className={`flex flex-col text-start border-b ${theme==='dark'?"border-gray-700":"border-gray-200"} w-full p-2`}>
                     Theme
                     <span className="ml-auto text-sm text-gray-400">
                       {theme.charAt(0).toUpperCase()+theme.slice(1)}
@@ -98,7 +99,7 @@ const Settings = () => {
               </div>
 
               <button 
-                className={`w-full flex items-center gap-3 p-2 rounded text-red-500 mt-10 md:mt-36 ${theme==='dark'? "text-white hover:bg-[#202c33]":"text-black hover:bg-gray-100"}`}
+                className={`w-full flex items-center gap-3 p-2 rounded text-red-500 mt-10 md:mt-36 ${theme==='dark'? "hover:bg-[#202c33]":"hover:bg-gray-100"}`}
                 onClick={handleLogout}
               >
                 <FaSignOutAlt className="h-5 w-5"/>
