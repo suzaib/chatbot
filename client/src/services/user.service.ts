@@ -3,11 +3,17 @@ import type { Contact } from "../types/contact";
 import type {User} from "../types/user";
 import axios from "axios";
 
-interface ApiResponse<T>{
-    status:"success" | "error";
-    message:string;
-    data:T|null;
-}
+type ApiResponse<T>=
+    | {
+        status:"success";
+        message:string;
+        data:T;
+    }
+    | {
+        status:"error";
+        message:string;
+        data:null;
+    };
 
 type UpdateProfileResponse=ApiResponse<User>;
 type GetAllUsersResponse=ApiResponse<Contact[]>;
@@ -23,7 +29,7 @@ const handleApiError=(error:unknown):never=>{
         throw new Error(error.response?.data.message || error.message);
     }
 
-    if(error instanceof Error) throw new error;
+    if(error instanceof Error) throw error;
     throw new Error("An unexpected error occured");
 }
 
