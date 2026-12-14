@@ -39,7 +39,7 @@ const sendOtp=async(email:string):Promise<SendOtpResponse>=>{
         return response.data;
     }
     catch(error){
-        handleApiError(error);
+        return handleApiError(error);
     }
 }
 
@@ -49,7 +49,7 @@ const verifyOtp=async(email:string,otp:string):Promise<VerifyOtpResponse>=>{
         return response.data;
     }
     catch(error){
-        handleApiError(error);
+        return handleApiError(error);
     }
 }
 
@@ -59,7 +59,7 @@ const updateUserProfile=async(updatedData:FormData):Promise<UpdateProfileRespons
         return response.data;
     }
     catch(error){
-        handleApiError(error);
+        return handleApiError(error);
     }
 }
 
@@ -71,7 +71,7 @@ const checkUserAuth=async():Promise<AuthResult>=>{
     }
     catch(error){
         if(axios.isAxiosError(error) && error.response?.status===401) return {isAuthenticated:false};
-        handleApiError(error);
+         return handleApiError(error);
     }
 }
 
@@ -82,7 +82,7 @@ const logoutUser=async():Promise<LogoutResponse>=>{
         return response.data;
     }
     catch(error){
-        handleApiError(error);
+        return handleApiError(error);
     }
 }
 
@@ -92,7 +92,7 @@ const getAllUsers=async():Promise<GetAllUsersResponse>=>{
         return response.data;
     }
     catch(error){
-        handleApiError(error);
+        return handleApiError(error);
     }
 }
 
