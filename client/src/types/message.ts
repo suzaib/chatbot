@@ -2,6 +2,8 @@ import type { User } from "./user";
 import type { Reaction } from "./reaction";
 
 export type MessageStatus = "send" | "delivered" | "read" | "failed";
+export type MessageParticipant = Pick<User,"_id"> & 
+    Partial<Pick<User, "username" | "profilePicture">>;
 
 export interface Message {
     _id: string;

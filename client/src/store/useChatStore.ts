@@ -3,7 +3,6 @@ import type { User } from "../types/user";
 import axios from "axios";
 import axiosInstance from "../services/url.service";
 import { getSocket } from "../services/chat.service";
-import axios from "axios";
 
 import type { Reaction } from "../types/reaction";
 import type { Message, MessageStatus } from "../types/message";
@@ -14,6 +13,18 @@ interface ApiResponse<T>{
     status:"success" | "error";
     message:string;
     data:T;
+}
+
+const getErrorMessage=(error:unknown, fallback:string):string=>{
+
+    //Case I : Axios Error => extract the backend error message
+    if(axios.isAxiosError<{message?:string}>(error)) return error.response?.data?.message ?? error.message;
+
+    //Case II : Normal Error => extract its message
+    if(error instanceof Error) return error.message;
+
+    //Case III : Anything else => return a fallback message
+    return fallback;
 }
 interface MessageStatusUpdateEvent {
     messageId: string;
@@ -42,7 +53,7 @@ interface UserStatus {
 interface OnlineUserStatus {
     userId: string;
     isOnline: boolean;
-    lastSeen: string | null;
+    lastSeen?: string | null;
 }
 
 interface ChatStore {
@@ -148,20 +159,19 @@ const useChatStore = create<ChatStore>((set, get) => ({
             set((state) => {
                 const newTypingUsers = new Map(state.typingUsers);
 
-                //First we check whether the convoId is there in the typing users map
-                //If not then we add it there
-                if (!newTypingUsers.has(conversationId)) newTypingUsers.set(conversationId, new Set());
-
-                //Then we get the set from the conversationID
-                const typingSet = newTypingUsers.get(conversationId);
-                if (!typingSet) return state;
+                //We create a new copy of the set
+                const typingSet=new Set(newTypingUsers.get(conversationId)?? []);
 
                 //If the user is typing, we add him to the set, otherwise we remove him
                 //Since we are using a set, we can't add it twice
-                if (isTyping) typingSet.add(userId);
+                if(isTyping) typingSet.add(userId);
                 else typingSet.delete(userId);
 
-                return { typingUsers: newTypingUsers };
+                //If the typingSet contains atleast one user who is typing in that conversation, we add it to the map
+                if(typingSet.size>0) newTypingUsers.set(conversationId,typingSet);
+
+                //Else we remove that conversationID
+                else newTypingUsers.delete(conversationId);
             })
         })
 
@@ -169,7 +179,12 @@ const useChatStore = create<ChatStore>((set, get) => ({
         socket.on("user_status", ({ userId, isOnline, lastSeen }: OnlineUserStatus) => {
             set((state) => {
                 const newOnlineUsers = new Map(state.onlineUsers);
-                newOnlineUsers.set(userId, { isOnline, lastSeen });
+
+                newOnlineUsers.set(userId, { 
+                    isOnline, 
+                    lastSeen:lastSeen ?? null 
+                });
+
                 return { onlineUsers: newOnlineUsers }
             })
         })
@@ -207,40 +222,36 @@ const useChatStore = create<ChatStore>((set, get) => ({
     fetchConversations: async () => {
         set({ loading: true, error: null });
         try {
-            const { data } = await axiosInstance.get<Conversation[]>("/chats/conversations");
-            set({ conversations: data, loading: false });
+            const {data:response}=await axiosInstance.get<ApiResponse<Conversation[]>>("/chats/conversations");
+            const conversations=response.data??[];
 
-            get().initSocketListeners();
+            set({ 
+                conversations,
+                loading: false 
+            });
 
-            return data;
+            return conversations;
         }
-        catch (error) {
-            if(axios.isAxiosError(error)){
-                set({
-                    error:error.response?.data?.message || error.message,
-                    loading:false
-                })
-            }
-            else{
-                set({
-                    error:"Something went wrong",
-                    loading:false
-                })
-            }
+        catch (error:unknown) {
+            set({
+                error:getErrorMessage(error,"Failed to fetch conversations"),
+                loading:false,
+            })
             return null;
         }
     },
 
     //Fetch messages for a conversation
-    fetchMessages: async (conversationId:string) => Promise<Message[]>{
-        if (!conversationId) return;
+    fetchMessages: async (conversationId:string) =>{
+        if (!conversationId) return [];
 
-        set({ loading: true, error: false });
+        set({ loading: true, error: null });
 
         try {
-            const { data } = await axiosInstance.get(`/chats/conversations/${conversationId}/messages`);
+            const { data:response } = await axiosInstance.get<ApiResponse<Message[]>>(`/chats/conversations/${conversationId}/messages`);
 
-            const messageArray = data.data || data || [];
+            const messageArray = response.data ?? [];
+
 
             set({
                 messages: messageArray,
@@ -249,14 +260,13 @@ const useChatStore = create<ChatStore>((set, get) => ({
             })
 
             //Mark unread messages as read
-            const { markMessagesAsRead } = get();
-            markMessagesAsRead();
+            void get().markMessagesAsRead();
 
             return messageArray;
         }
-        catch (error) {
+        catch (error:unknown) {
             set({
-                error: error?.response?.data?.message || error?.message,
+                error: getErrorMessage(error,"Failed to fetch message"),
                 loading: false
             })
 
