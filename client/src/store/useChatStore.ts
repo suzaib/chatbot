@@ -248,7 +248,7 @@ const useChatStore = create<ChatStore>((set, get) => ({
         set({ loading: true, error: null });
 
         try {
-            const { data:response } = await axiosInstance.get<ApiResponse<Message[]>>(`/chats/conversations/${conversationId}/messages`);
+            const { data:response } = await axiosInstance.get<ApiResponse<Message[]>>(`/chats/conversation/${conversationId}/messages`);
 
             const messageArray = response.data ?? [];
 
