@@ -1,15 +1,20 @@
 import { create } from "zustand";
 import type { User } from "../types/user";
-import type { Socket } from "socket.io-client";
-import type { AxiosError,isAxiosError } from "axios";
-import { axiosInstance } from "../services/axios";
-import { getSocket } from "../socket/socket";
+import axios from "axios";
+import axiosInstance from "../services/url.service";
+import { getSocket } from "../services/chat.service";
 import axios from "axios";
 
 import type { Reaction } from "../types/reaction";
 import type { Message, MessageStatus } from "../types/message";
 import type { Conversation } from "../types/conversation";
 
+//Representing the actual backend response
+interface ApiResponse<T>{
+    status:"success" | "error";
+    message:string;
+    data:T;
+}
 interface MessageStatusUpdateEvent {
     messageId: string;
     messageStatus: MessageStatus;
@@ -41,8 +46,8 @@ interface OnlineUserStatus {
 }
 
 interface ChatStore {
-    conversations: Conversation[] | null;
-    currentConversation: Conversation | null;
+    conversations: Conversation[]; //No need to introduce a nullable state when an empty array already means no conversations
+    currentConversation: string | null; //Current conversation only stores conversation ID
     currentUser: User | null;
     messages: Message[];
     loading: boolean;
@@ -93,22 +98,19 @@ const useChatStore = create<ChatStore>((set, get) => ({
         socket.off("receive_message");
         socket.off("user_typing");
         socket.off("user_status");
-        socket.off("message_send");
         socket.off("message_error");
         socket.off("message_deleted");
+        socket.off("message_status_update");
+        socket.off("reaction_update");
 
         //Listen for incoming messages
         socket.on("receive_message", (message: Message) => {
 
-        });
+            //When a message arrives, the zustand store gets updated and we fetch the messages by get(used to get the current state)
+            get().receiveMessage(message);
 
-        //Confirm message delivery
-        socket.on("message_send", (message: Message) => {
-            set((state) => ({
-                messages: state.messages.map((msg) =>
-                    msg._id === message._id ? { ...msg } : msg)
-            }))
-        })
+            //The receiveMessage function already has the set() function which updates the store
+        });
 
         //Update message status
         socket.on("message_status_update", ({ messageId, messageStatus }: MessageStatusUpdateEvent) => {
@@ -141,7 +143,7 @@ const useChatStore = create<ChatStore>((set, get) => ({
         //Listener for typing users
         //The map stores conversationIDs->Set of userIDs
         //So the map looks like this :
-        // ConvoID1->{user1, user2}
+        //ConvoID1->{user1, user2}
         socket.on("user_typing", ({ userId, conversationId, isTyping }: TypingEvent) => {
             set((state) => {
                 const newTypingUsers = new Map(state.typingUsers);
