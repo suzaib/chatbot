@@ -172,6 +172,8 @@ const useChatStore = create<ChatStore>((set, get) => ({
 
                 //Else we remove that conversationID
                 else newTypingUsers.delete(conversationId);
+
+                return {typingUsers:newTypingUsers};
             })
         })
 
