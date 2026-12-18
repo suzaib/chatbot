@@ -275,157 +275,195 @@ const useChatStore = create<ChatStore>((set, get) => ({
     },
 
     //Send messages in real time
-    sendMessage: async (formData) => {
-        const senderId = formData.get("sender_id");
-        const receiverId = formData.get("receiver_id");
-        const media = formData.get("media");
-        const content = formData.get("content");
-        const messageStatus = formData.get("messageStatus");
+    sendMessage: async(formData)=>{
+        const senderId=formData.get("sender_id");
+        const receiverId=formData.get("receiver_id");
 
-        const socket = getSocket();
+        if(typeof senderId!=="string" || typeof receiverId!=="string" ||  !senderId || !receiverId) throw new Error("Invalid sender or receiver ID");
 
-        const { conversations } = get();
-        let conversationId = null;
-        if (conversation?.data?.length) {
-            const conversation = conversations.data.find((conv) =>
-                conv.participants.some((p) => p._id === senderId) &&
-                conv.participants.some((p) => p._id == receiverId));
+        const currentUser=get().currentUser;
 
-            if (conversation) {
-                conversationId = conversation._id;
-                set({ currentConversation: conversationId });
-            }
-        }
+        if(!currentUser || currentUser._id!==senderId) throw new Error("Invalid authenticated sender");
 
+        const mediaValue=formData.get("media");
+        const media=mediaValue instanceof File? mediaValue : null;
+
+        const contentValue=formData.get("content");
+        const content=typeof contentValue==='string'? contentValue.trim():"";
+
+        if(media && !media.type.startsWith("image/") && !media.type.startsWith("video/")) throw new Error("Unsupported media type");
+        
+        //Match the field names expected by the backend
+        formData.set("senderId",senderId);
+        formData.set("receiverId",receiverId);
+
+        const {conversations}=get();
+
+        const existingConversation=conversations.find((conv)=>
+            conv.participants.some((p)=>p._id===senderId) && 
+            conv.participants.some((p)=>p._id===receiverId)
+        );
+
+        const conversationId=existingConversation?._id??null;
+        const tempId=`temp-${crypto.randomUUID()}`;
+        const previewUrl=media?URL.createObjectURL(media):undefined;
+
+        const now=new Date().toISOString();
+
+        const receiver=existingConversation?.participants.find((participant)=>participant._id===receiverId);
+        
         //Suppose we send a message, then for it to be displayed on our screen, it first needs to go to the server, get stored in the backend and then be showed on our UI
         //But this is time taking so we immediately show the msg in our chat and after the whole processes is finished we replace its temp id by the actual mongodb id
-        const tempId = `temp-${Date.now()}`;
-        const optimisticMessage = {
-            _id: tempId,
-            sender: { _id: senderId },
-            receiver: { _id: receiverId },
-            conversation: conversationId,
-            imageOrVideoUrl: media && typeof media !== 'string' ? URL.createObjectURL(media) : null,
-            content: content,
-            contentType: media ? media.type.startsWith("image") ? "image" : "video" : "text",
-            createdAt: new Date().toISOString(),
-            messageStatus,
-        };
+        const optimisticMessage:Message={
+            _id:tempId,
+            conversation:conversationId,
+            sender:currentUser,
+            receiver:receiver??{_id:receiverId},
+            content:content||undefined,
+            imageOrVideoURL:previewUrl,
+            contentType:media? media.type.startsWith("image/")?"image":"video":"text",
+            reactions:[],
+            createdAt:now,
+            messageStatus:"send"
+        }
 
-        set((state) => ({
-            messages: [...state.messages, optimisticMessage]
+        set((state)=>({
+            messages:[...state.messages,optimisticMessage],
+            currentConversation:conversationId??state.currentConversation
         }));
 
-        try {
-            const { data } = await axiosInstance.post("/chats/send-message", formData,
-                { headers: { "Content-Type": "multipart/form-data" } }
-            );
+        try{
+            //The backend determines the actual delivery status
+            formData.delete("messageStatus");
+            const {data:response}=await axiosInstance.post<ApiResponse<Message>>(
+                "/chats/send-message",
+                formData
+            )
 
-            const messageData = data.data || data;
+            const messageData=response.data;
+            if(!messageData) throw new Error("Server returned an invalid message response");
 
-            //Replace optimistice message with real one
-            set((state) => ({
-                messages: state.messages.map((msg) =>
-                    msg._id === tempId ? messageData : msg)
-            }));
+            //Release the temporary media preview url
+            if(previewUrl) URL.revokeObjectURL(previewUrl);
 
+            //Replace the optimistic message with the persisted message
+            set((state)=>({
+                messages:state.messages.map((msg)=>msg._id===tempId? messageData:msg),
+                currentConversation:messageData.conversation
+            }))
+
+            //Synchronize the conversation list, specially for new chats
+            void get().fetchConversations();
             return messageData;
         }
-        catch (error) {
-            console.error("Error sending message", error);
-            set((state) => ({
-                messages: state.messages.map((msg) =>
-                    msg._id === tempId ? { ...msg, messageStatus: "failed" } : msg),
-                error: error?.response?.data?.message || error?.message
+        catch(error){
+            console.error("Error sending message",error);
+            set((state)=>({
+                messages:state.messages.map((msg)=>msg._id===tempId?{...msg,messsageStatus:"failed"}:msg),
+                error:getErrorMessage(error,"Failed to send message")
             }));
-
             throw error;
         }
     },
 
 
+
     //Receive Messages
     //The socket gives us the message but we still need to update our zustand store with the message and update the UI as well
-    receiveMessage: (message) => {
-        if (!message) return;
-        const { currentConversation, currentUser, messages } = get();
+    receiveMessage:(message)=>{
+
+        //If no message was received, the function won't be executed
+        if(!message) return;
+
+        //We then fetch the current information from the store, from get method which gives the current state of the zustand store
+        const {currentConversation, currentUser, messages }=get();
+
+        //Current Conversation is the one open
+        //Current User is the logged in user
+        //Messages are all the messages in the open chat
 
         //If the message is already in the message array, that is, it is already in the UI, just return
-        const messageExists = messages.some((msg) => msg._id === message._id)
-        if (messageExists) return;
+        if(messages.some((msg)=>msg._id===message._id)) return;
 
-        //Updating the zustand store to store these messages
-        if (message.conversation === currentConversation) {
-            set((state) => ({
-                messages: [...state.messages, message]
+        //Check if we are viewing the same conversation in which the new message has arrived
+        const isCurrentConversation=message.conversation===currentConversation;
+
+        //This is to check whether the message was actually send to us or sent by us
+        //Optional chaining in currentUser since it could be null during initialization or logout
+        const isReceivedMessage=message.receiver._id===currentUser?._id;
+
+        //Add the message only if its conversation is currently open
+        if(isCurrentConversation){
+            set((state)=>({
+            messages:[...state.messages,message]
             }));
 
-            //Automatically mark as read
-            if (message.receiver?._id === currentUser?._id) get().markMessagesAsRead();
+            //Automatically mark received messages as read
+            if(isReceivedMessage) void get().markMessagesAsRead();
         }
 
         //Update conversation preview and unread count
-        //We update the unread count only when we receive a message and not when we send a message. simple yet needs to be implemented
-        set((state) => {
-            const updateConversations = state.conversations?.data?.map((conv) => {
-                if (conv._id === message.conversation) {
-                    return {
-                        ...conv,
-                        lastMessage: message,
-                        unreadCount: message?.receiver?._id === currentUser?._id ? (conv.unreadCount || 0) + 1 : conv.unreadCount || 0
-                    }
+        set((state)=>({
+            conversations:state.conversations.map((conv)=>{
+
+                //Ignore the conversations that don't belong to this message
+                if(conv._id!==message.conversation) return conv;
+
+                //We will increment is the current conversation is not the one where message was received
+                const shouldIncrementUnread=isReceivedMessage && !isCurrentConversation;
+                return {
+                    ...conv,
+                    lastMessage:message,
+                    unreadCount:shouldIncrementUnread? conv.unreadCount+1:conv.unreadCount
                 }
-
-                return conv;
             })
-
-            return {
-                conversations: {
-                    ...state.conversations,
-                    data: updatedConversations
-                },
-            }
-        })
+        }))
     },
 
 
     //Mark as read
     markMessagesAsRead: async () => {
 
-        //Taking all the messages and the current User
+        //Taking all the messages and the current User from the zustand store
         const { messages, currentUser } = get();
 
         //If there are no messages or no user, there is nothing to do , so just return
         if (!messages.length || !currentUser) return;
 
-        //Find unread messages ==> get their ids ==> remove any undefined values
-        const unreadIds = messages.filter((msg) => msg.messageStatus !== 'read' && msg.receiver?._id === currentUser?._id).map((msg) => msg._id).filter(Boolean) //Boolean is needed to remove any falsy values
+        //Find all unread messages
+        const unreadMessages=messages.filter((msg)=>
+            msg.messageStatus!="read" && 
+            msg.receiver._id===currentUser._id
+        );
 
         //If there are no unread messages, return
-        if (!unreadIds.length) return;
+        if(unreadMessages.length) return;
+
+        //Get an array containing ids of unread messages
+        const unreadIds=unreadMessages.map((msg)=>msg._id);
 
         try {
 
-            //Now we tell our server, that mark these messages as read, so the backend updates that in the database
-            const { data } = await axiosInstance.put("/chats/messages/read", {
-                messageIds: unreadIds
-            });
+            //We first tell our server to mark these messages as read, so it updates the database accordingly
+            await axiosInstance.post("/chats/messages/read",{messageIds:unreadIds});
 
-            //Now we update the frontend immediately
+            //Now we update the frontend immediately as well as the zustand store
             set((state) => ({
-                message: state.messages.map((msg) => unreadIds.includes(msg._id) ? { ...msg, messageStatus: "read" } : msg)
+                messages: state.messages.map((msg) => 
+                    unreadIds.includes(msg._id) ? { ...msg, messageStatus: "read" } : msg)
             }))
 
-            //Tell the sender that these messages were read 
-            const socket = getSocket();
-            if (socket) {
-                socket.emit("message_read", {
-                    messageIds: unreadIds,
-                    senderIds: messages[0]?.sender?._id
+            const senderId=unreadMessages[0]?.sender._id;
+
+            //Tell the sender that these messages were read, so the blue tick appears on that side
+            if(senderId){
+                getSocket().emit("message_read",{
+                    messageIds:unreadIds,
+                    senderId
                 })
             }
         }
-        catch (error) {
+        catch (error:unknown) {
             console.error("Failed to mark messages as read", error);
         }
     },
@@ -435,28 +473,39 @@ const useChatStore = create<ChatStore>((set, get) => ({
         try {
             await axiosInstance.delete(`/chats/messages/${messageId}`);
 
-            set((state) => ({
-                messages: state.messages?.filter((msg) => msg?._id !== messageId)
+            const deletedMessage=get().messages.find((msg)=>msg._id===messageId);
+
+            //Release any temporary object URL
+            if(deletedMessage?.imageOrVideoURL?.startsWith("blob")) URL.revokeObjectURL(deletedMessage.imageOrVideoURL);
+
+            //Filter the messages to remove the one which we just deleted
+            set((state)=>({
+                messages:state.messages.filter((msg)=>msg._id!==messageId)
             }))
+
             return true;
         }
-        catch (error) {
-            console.error("error deleting message", error);
-            set({ error: error.response?.data?.message || error.message })
+        catch (error:unknown) {
+            console.error("Error deleting message", error);
+            set({ error:getErrorMessage(error,"Failed to delete message")})
             return false;
         }
     },
 
     //Add or Change Reactions
-    addReaction: async (messageId, emoji) => {
-        const socket = getSocket();
-        const { currentUser } = get();
-        if (!socket || !currentUser) return;
+    addReaction:(messageId, emoji) => {
 
-        socket.emit("add_reaction", {
+        //Get the current user first
+        const currentUser=get().currentUser;
+
+        //Return if no current user
+        if(!currentUser) return;
+
+        //Emit the socket event
+        getSocket().emit("add_reactions",{
             messageId,
             emoji,
-            userId: currentUser?._id
+            userId:currentUser._id
         })
     },
 
@@ -477,7 +526,7 @@ const useChatStore = create<ChatStore>((set, get) => ({
     stopTyping: (receiverId) => {
         const { currentConversation } = get();
         const socket = getSocket();
-        if (!socket || !currentConversation || receiverId) return;
+        if (!socket || !currentConversation || !receiverId) return;
 
         socket.emit("typing_stop", {
             conversationId: currentConversation,
@@ -488,30 +537,40 @@ const useChatStore = create<ChatStore>((set, get) => ({
     //Check whether the user is typing or not
     isUserTyping: (userId) => {
         const { typingUsers, currentConversation } = get();
-        if (!currentConversation || !typingUsers.has(currentConversation) || !userId) return false;
+        if (!currentConversation || !userId) return false;
 
-        return typingUsers.get(currentConversation).has(userId);
+        return typingUsers.get(currentConversation)?.has(userId)??false;
     },
 
     //Is user online
     isUserOnline: (userId) => {
         if (!userId) return null;
         const { onlineUsers } = get();
-        return onlineUser.get(userId)?.isOnline || false;
+        return onlineUsers.get(userId)?.isOnline ?? null;
     },
 
     getUserLastSeen: (userId) => {
         if (!userId) return null;
         const { onlineUsers } = get();
-        return onlineUsers.get(userId)?.lastSeen || null;
+        return onlineUsers.get(userId)?.lastSeen ?? null;
     },
 
     //Reset the state using  the cleaner function
     cleanup: () => {
+
+        const {messages}=get();
+
+        //Releasing temporary media URLs
+        messages.forEach((msg)=>{
+            if(msg.imageOrVideoURL?.startsWith("blob")) URL.revokeObjectURL(msg.imageOrVideoURL);
+        })
         set({
             conversations: [],
             currentConversation: null,
+            currentUser:null,
             messages: [],
+            loading:false,
+            error:null,
             onlineUsers: new Map(),
             typingUsers: new Map(),
         })
