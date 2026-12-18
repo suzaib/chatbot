@@ -142,7 +142,7 @@ const useChatStore = create<ChatStore>((set, get) => ({
         //Handle message removal from local state
         socket.on("message_deleted", ({ deletedMessageId }: MessageDeletedEvent) => {
             set((state) => ({
-                messages: state.messages.filter((msg) => msg._id != deletedMessageId)
+                messages: state.messages.filter((msg) => msg._id !== deletedMessageId)
             }))
         })
 
@@ -215,7 +215,7 @@ const useChatStore = create<ChatStore>((set, get) => ({
             if (currentUser) {
                 const socket = getSocket();
 
-                conversations?.forEach((conversation) => {
+                conversations.forEach((conversation) => {
                     const otherUser = conversation.participants.find(
                         (p) => p._id !== currentUser._id
                     );
@@ -442,7 +442,7 @@ const useChatStore = create<ChatStore>((set, get) => ({
 
         //Find all unread messages
         const unreadMessages = messages.filter((msg) =>
-            msg.messageStatus != "read" &&
+            msg.messageStatus !== "read" &&
             msg.receiver._id === currentUser._id
         );
 
