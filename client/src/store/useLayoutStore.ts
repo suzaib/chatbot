@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Contact } from '../types/contact';
 
-
 interface LayoutState {
     selectedContact: Contact | null;
     setSelectedContact: (contact: Contact | null) => void; //void here means the function doesn't return a value
