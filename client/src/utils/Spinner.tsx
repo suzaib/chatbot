@@ -22,7 +22,11 @@ export default function Spinner({
   };
 
   return (
-    <div className="flex items-center justify-center space-x-2">
+    <div 
+      className="flex items-center justify-center space-x-2"
+      role="status"
+      aria-live="polite"
+    >
       <motion.div
         className={`${sizeClasses[size]} ${colorClasses[color]} inline-flex`}
         animate={{ rotate: 360 }}
@@ -32,10 +36,10 @@ export default function Spinner({
           ease: "linear",
         }}
       >
-        <FaSpinner />
+        <FaSpinner aria-hidden="true" />
       </motion.div>
 
-      <span className={`${colorClasses[color]} text-md font-medium`}>
+      <span className={`${colorClasses[color]} text-base font-medium`}>
         Loading...
       </span>
     </div>

@@ -1,13 +1,32 @@
 export default function formatTimestamp(
   timestamp: string | number | Date
 ): string {
+
   const now = Date.now();
-  const messageTime = new Date(timestamp).getTime();
-  const diff = now - messageTime;
 
-  if (diff < 60000) return "Just now";
-  if (diff < 3600000) return `${Math.floor(diff / 60000)} minutes ago`;
-  if (diff < 86400000) return `${Math.floor(diff / 3600000)} hours ago`;
+  //Handle Date objects separately
+  const messageTime=timestamp instanceof Date? timestamp.getTime():new Date(timestamp).getTime();
 
-  return `${Math.floor(diff / 86400000)} days ago`;
+  //Handle invalid dates
+  if(!Number.isFinite(messageTime)) return "Invalid Date";
+
+  const diff=now-messageTime;
+  const absDiff=Math.abs(diff);
+
+  const isFuture=diff<0;
+
+  //Less than a minute
+  if(absDiff<60000) return isFuture? "In a moment":"Just now";
+
+  //Format the relative time with correct singular plural forms
+  const formatRelative=(value:number,unit:string)=>{
+    const result=`${value} ${unit} ${value===1 ? "":"s"}`;
+
+    return isFuture? `In ${result}`:`${result} ago`
+  }
+
+  if (absDiff < 3600000) return formatRelative(Math.floor(absDiff / 60000),"minute");
+  if (absDiff < 86400000) return formatRelative(Math.floor(absDiff/3600000), "hour");
+
+  return formatRelative(Math.floor(absDiff/86400000), "day");
 }

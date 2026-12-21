@@ -3,8 +3,8 @@ import type {Message} from "./message";
 
 export interface Conversation{
     _id:string;
-    participants:User[];
-    lastMessage?:Message;
+    participants:Pick<User,"_id">[];
+    lastMessage?:Message|null;
     unreadCount:number;
 }
 
