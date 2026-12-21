@@ -16,7 +16,10 @@ const useThemeStore=create<ThemeState>()(
         }),
         {
             name:"theme-storage",
-            storage:createJSONStorage(()=>localStorage)
+            storage:createJSONStorage(()=>localStorage),
+            partialize:(state)=>({
+                theme:state.theme
+            })
         }
     )
 )
