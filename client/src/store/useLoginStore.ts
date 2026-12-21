@@ -7,19 +7,25 @@ import {persist} from 'zustand/middleware';
 
 //Persist signature is roughly : persist(stateCreator,options)  
 
-//Each user has its own separate zustand store where it stores its information
-//So this store will only store one user's info, the user who is logged in
+//This will create an instance for zustand store which can be accessed by all components importing this store
 
 interface UserEmailData{
     email:string;
 }
 
+//Declaring the login step
+type LoginStep=1|2|3;
+//1 to enter email
+//2 to verify otp
+//3 to create profile
+
+
 //Creating a interface for LoginStore
 interface LoginState{
-    step:number;
+    step:LoginStep;
     userEmailData:UserEmailData | null;
     
-    setStep:(step:number)=>void;
+    setStep:(step:LoginStep)=>void;
     setUserEmailData:(data:UserEmailData|null)=>void;
     resetLoginState:()=>void;
 }
@@ -29,6 +35,8 @@ const useLoginStore=create<LoginState>()(
 
     //We wrap everything inside persist, so that each time any state is created or modified, persists immediately updates the storage
     //Otherwise the changes made would have been lost
+    //In other words whenever state changes through set(), persist automatically saves the selected state to browser storage
+    //When the store is initialised, persist retrieves the previously saved state and restores it, which is called rehydration
     persist(
 
         //StateCreator (What our store looks like)
