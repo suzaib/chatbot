@@ -11,10 +11,14 @@ const useLayoutStore = create<LayoutState>()(
     persist(
         (set) => ({
             selectedContact: null,
-            setSelectedContact: (contact) => set({ selectedContact: contact }),
+            setSelectedContact: (contact) => 
+                set({ selectedContact: contact }),
         }),
         {
-            name: "layout-storage"
+            name: "layout-storage",
+            partialize:(state)=>({
+                selectedContact:state.selectedContact
+            })
         }
     )
 )
