@@ -11,8 +11,11 @@ export default function formatTimestamp(
   if(!Number.isFinite(messageTime)) return "Invalid Date";
 
   const diff=now-messageTime;
+
+  //We need absDiff to display timestamp for scheduled messages like In 5 minutes
   const absDiff=Math.abs(diff);
 
+  //If the diff is negative, the message is scheduled for future
   const isFuture=diff<0;
 
   //Less than a minute
